@@ -5,8 +5,11 @@
 window.JStock = window.JStock || {};
 
 (() => {
-  const { Config, Storage, Portfolio, UI, Chart } = window.JStock;
+  const { Config, Storage, Portfolio, UI, Chart, Performance } = window.JStock;
   let account = Storage.load();
+
+  // 既存口座にもスナップショット機能を追加し、今日の初回アクセスを記録する。
+  if (account && Portfolio.recordSnapshot(account)) Storage.save(account);
 
   function persistAndRender() {
     if (!Storage.save(account)) {
@@ -14,6 +17,7 @@ window.JStock = window.JStock || {};
       return;
     }
     UI.render(account);
+    Performance.update(account);
   }
 
   function handleAccountCreation() {
@@ -41,10 +45,7 @@ window.JStock = window.JStock || {};
       qty: Number(document.getElementById("qty").value)
     };
     const validation = Portfolio.validateOrder(account, order);
-    if (!validation.ok) {
-      UI.showToast(validation.message);
-      return;
-    }
+    if (!validation.ok) { UI.showToast(validation.message); return; }
 
     const sideLabel = order.side === "buy" ? "買い" : "売り";
     UI.showModal({
@@ -64,10 +65,7 @@ window.JStock = window.JStock || {};
   }
 
   function handleResetRequest() {
-    if (!account) {
-      UI.showToast("口座がまだ作成されていません。");
-      return;
-    }
+    if (!account) { UI.showToast("口座がまだ作成されていません。"); return; }
     UI.showModal({
       title: "資産リセット確認",
       message: `現金残高・保有株・取引履歴がすべて消去され、初期資金${account.initialCash.toLocaleString("ja-JP")}円の状態に戻ります。この操作は取り消せません。`,
@@ -85,9 +83,9 @@ window.JStock = window.JStock || {};
       button.addEventListener("click", () => {
         UI.switchTab(button.dataset.tab);
         if (button.dataset.tab === "market") Chart.render();
+        if (button.dataset.tab === "performance") Performance.render();
       });
     });
-
     document.getElementById("stocks").addEventListener("click", event => {
       const button = event.target.closest("[data-select-stock]");
       if (!button) return;
@@ -96,7 +94,6 @@ window.JStock = window.JStock || {};
       UI.updateEstimate();
       document.getElementById("orderStock").focus();
     });
-
     document.getElementById("orderStock").addEventListener("change", UI.updateEstimate);
     document.getElementById("qty").addEventListener("input", UI.updateEstimate);
     document.getElementById("saveInitial").addEventListener("click", handleAccountCreation);
@@ -107,17 +104,16 @@ window.JStock = window.JStock || {};
     document.getElementById("modal").addEventListener("click", event => {
       if (event.target.id === "modal") UI.closeModal();
     });
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape") UI.closeModal();
-    });
+    document.addEventListener("keydown", event => { if (event.key === "Escape") UI.closeModal(); });
   }
 
   function start() {
     UI.renderMarket();
     Chart.init();
+    Performance.init();
+    Performance.update(account);
     bindEvents();
     UI.render(account);
   }
-
   start();
 })();

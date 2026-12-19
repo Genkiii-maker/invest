@@ -7,13 +7,16 @@ window.JStock.Portfolio = (() => {
   const { LOT_SIZE } = window.JStock.Config;
 
   function createAccount(initialCash) {
-    return {
+    const state = {
       initialCash,
       cash: initialCash,
       holdings: {},
       history: [],
+      snapshots: [],
       createdAt: new Date().toISOString()
     };
+    recordSnapshot(state, true);
+    return state;
   }
 
   function getStock(code) {
@@ -46,6 +49,33 @@ window.JStock.Portfolio = (() => {
       unrealizedPnl,
       returnRate: state.initialCash > 0 ? (totalAssets / state.initialCash - 1) * 100 : 0
     };
+  }
+
+  // 取引後は毎回記録。通常起動時は、その日の記録がなければ追加する。
+  function recordSnapshot(state, force = false) {
+    if (!state) return false;
+    if (!Array.isArray(state.snapshots)) state.snapshots = [];
+
+    const now = new Date();
+    const today = now.toLocaleDateString("sv-SE");
+    const last = state.snapshots[state.snapshots.length - 1];
+    if (!force && last && new Date(last.date).toLocaleDateString("sv-SE") === today) {
+      return false;
+    }
+
+    const summary = getSummary(state);
+    state.snapshots.push({
+      date: now.toISOString(),
+      cash: summary.cash,
+      equityValue: summary.equityValue,
+      totalAssets: summary.totalAssets
+    });
+
+    // LocalStorageを肥大化させないため、古い記録は最大5,000件まで保持。
+    if (state.snapshots.length > 5000) {
+      state.snapshots = state.snapshots.slice(-5000);
+    }
+    return true;
   }
 
   function validateOrder(state, { code, side, qty }) {
@@ -102,6 +132,7 @@ window.JStock.Portfolio = (() => {
       realizedPnl,
       date: new Date().toISOString()
     });
+    recordSnapshot(state, true);
     return state;
   }
 
@@ -114,6 +145,7 @@ window.JStock.Portfolio = (() => {
     getStock,
     getSummary,
     validateOrder,
-    executeOrder
+    executeOrder,
+    recordSnapshot
   };
 })();
