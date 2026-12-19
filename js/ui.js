@@ -9,6 +9,11 @@ window.JStock.UI = (() => {
 
   const $ = id => document.getElementById(id);
   const yen = value => `¥${Math.round(value).toLocaleString("ja-JP")}`;
+  const quotePrice = value =>
+  `¥${Number(value).toLocaleString("ja-JP", {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+    maximumFractionDigits: 2
+  })}`;
   const percent = value => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 
   function showToast(message) {
@@ -132,7 +137,7 @@ window.JStock.UI = (() => {
     const qty = Number($("qty").value) || 0;
     const stock = window.JStock.Portfolio.getStock(code);
     if (!stock) return;
-    $("orderPrice").textContent = yen(stock.price);
+    $("orderPrice").textContent = quotePrice(stock.price);
     $("orderEstimate").textContent = `概算金額：${yen(stock.price * qty)}（手数料未設定）`;
   }
 
