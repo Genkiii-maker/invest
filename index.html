@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#101a2b">
   <title>J-STOCK | 日本株シミュレーター</title>
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/market.css">
   <script defer src="js/config.js"></script>
+  <script defer src="js/market.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/portfolio.js"></script>
   <script defer src="js/chart.js"></script>
@@ -25,14 +27,14 @@
     </header>
 
     <div class="notice">
-      この初期版は動作確認用のサンプル株価です。実際の市場価格・15〜20分遅延データではありません。
-      実データ接続後は、価格の出所と更新時刻を表示します。
+      ここに表示される価格は、アプリ起動中に5秒ごとに変化する架空の疑似市場価格です。実際の市場価格・実際の取引所データではありません。
+      ページを閉じている間は価格変動を進めず、再訪時は保存された価格から再開します。
     </div>
 
     <section class="summary-grid" aria-label="口座サマリー">
       <article class="panel metric-card"><div class="metric-label">総資産</div><div class="metric" id="total">未設定</div><div class="small" id="return">口座を作成してください</div></article>
       <article class="panel metric-card"><div class="metric-label">現金残高</div><div class="metric" id="cash">—</div><div class="small">利用可能な現金</div></article>
-      <article class="panel metric-card"><div class="metric-label">株式評価額</div><div class="metric" id="equity">—</div><div class="small">保有株数 × 表示株価</div></article>
+      <article class="panel metric-card"><div class="metric-label">株式評価額</div><div class="metric" id="equity">—</div><div class="small">保有株数 × 現在の疑似市場価格</div></article>
       <article class="panel metric-card"><div class="metric-label">評価損益</div><div class="metric" id="pnl">—</div><div class="small" id="pnlPct">保有銘柄の含み損益</div></article>
     </section>
 
@@ -47,23 +49,23 @@
     <main id="market" class="tabpage">
       <div class="layout">
         <section class="panel">
-          <div class="section-head"><h2>日本株マーケット</h2><span class="small">サンプル銘柄</span></div>
-          <div class="table-wrap"><table><thead><tr><th>銘柄</th><th>株価</th><th>前日比</th><th>売買</th></tr></thead><tbody id="stocks"></tbody></table></div>
+          <div class="section-head"><h2>日本株マーケット</h2><span class="small" id="marketStatus">疑似市場を準備中...</span></div>
+          <div class="table-wrap"><table><thead><tr><th>銘柄</th><th>現在値</th><th>前日比</th><th>売買</th></tr></thead><tbody id="stocks"></tbody></table></div>
         </section>
         <section class="panel order-panel">
           <h2>注文パネル</h2>
           <div class="field"><label for="orderStock">銘柄</label><select id="orderStock"></select></div>
           <div class="field"><label for="side">売買</label><select id="side"><option value="buy">買い</option><option value="sell">売り</option></select></div>
           <div class="field"><label for="qty">株数（単元株・原則100株単位）</label><input id="qty" type="number" min="100" step="100" value="100" inputmode="numeric"></div>
-          <div class="field"><label>注文価格（初期版は表示価格で仮想約定）</label><div class="metric price-preview" id="orderPrice">—</div></div>
+          <div class="field"><label>現在の疑似市場価格</label><div class="metric price-preview" id="orderPrice">—</div></div>
           <div class="estimate" id="orderEstimate">概算金額：—</div>
           <button class="btn order-submit" id="submitOrder">注文確認へ</button>
-          <p class="small order-note">初期版ではサンプル価格による即時仮想約定です。指値・成行の判定は今後実装します。</p>
+          <p class="small order-note">注文確認画面を開いた時点の疑似市場価格で仮想約定します。指値・成行の判定は未実装です。</p>
         </section>
       </div>
 
       <section class="panel chart-panel">
-        <div class="section-head chart-heading"><div><h2>株価チャート</h2><div class="small" id="chartSubtitle">銘柄を選択してください</div></div><span class="chart-badge">サンプルデータ</span></div>
+        <div class="section-head chart-heading"><div><h2>株価チャート</h2><div class="small" id="chartSubtitle">銘柄を選択してください</div></div><span class="chart-badge">疑似市場データ</span></div>
         <div class="chart-toolbar">
           <div class="field chart-stock-field"><label for="chartStock">チャート銘柄</label><select id="chartStock"></select></div>
           <div class="chart-periods" role="group" aria-label="チャートの表示期間">
@@ -77,10 +79,10 @@
         <div class="chart-stats" aria-live="polite">
           <div><span>始値</span><strong id="chartOpen">—</strong></div><div><span>高値</span><strong id="chartHigh">—</strong></div><div><span>安値</span><strong id="chartLow">—</strong></div><div><span>終値</span><strong id="chartClose">—</strong></div>
         </div>
-        <div class="chart-canvas-wrap"><canvas id="stockChart" role="img" aria-label="架空の株価データによるローソク足チャート"></canvas></div>
+        <div class="chart-canvas-wrap"><canvas id="stockChart" role="img" aria-label="架空の疑似市場価格とサンプル履歴によるローソク足チャート"></canvas></div>
         <div class="chart-footer">
           <div class="chart-legend"><span><i class="legend-candle-up"></i>上昇</span><span><i class="legend-candle-down"></i>下落</span><span><i class="legend-ma-short"></i>5本移動平均</span><span><i class="legend-ma-long"></i>20本移動平均</span></div>
-          <p class="small chart-note">※ローソク足・移動平均線は動作確認用に生成した架空データです。最後の終値は銘柄一覧のサンプル株価に合わせています。</p>
+          <p class="small chart-note">※右端のローソク足は疑似市場の現在価格・当日高値・安値に連動します。過去部分は表示用に生成した架空データです。</p>
         </div>
       </section>
     </main>
@@ -99,7 +101,7 @@
         <div class="chart-legend performance-legend">
           <span><i class="legend-total"></i>総資産</span><span><i class="legend-cash"></i>現金</span><span><i class="legend-equity"></i>株式評価額</span>
         </div>
-        <p class="small performance-note">記録件数：<span id="performanceCount">0件の記録</span>。口座作成時・仮想売買後・各日の初回アクセス時に記録します。アクセスしていない日のデータはありません。</p>
+        <p class="small performance-note">記録件数：<span id="performanceCount">0件の記録</span>。口座作成時・仮想売買後・疑似市場稼働中は5分ごと・各日の初回アクセス時に記録します。アクセスしていない時間帯のデータはありません。</p>
       </section>
     </main>
 
@@ -110,11 +112,11 @@
         <h2>口座設定</h2><p class="small">口座は1つです。初期資金は初回の口座作成時に自由に設定できます。</p>
         <div class="field"><label for="initialCash">初期資金（円）</label><input id="initialCash" type="number" min="10000" step="10000" placeholder="例：1000000" inputmode="numeric"></div>
         <button class="btn" id="saveInitial">口座を作成</button><p class="small" id="accountStatus">初期資金を入力して口座を作成してください。</p>
-        <div class="section settings-section"><h2>資産リセット</h2><p>現金・保有株・取引履歴を消去し、初期資金の状態に戻します。リセット前に確認画面を表示します。</p><button class="btn-danger" id="resetBtn">口座をリセット</button></div>
-        <div class="section settings-section"><h2>データ管理</h2><p class="small">現在のデータはこのブラウザ内に保存されます。ブラウザデータの消去や端末変更で失われる場合があります。</p></div>
+        <div class="section settings-section"><h2>資産リセット</h2><p>現金・保有株・取引履歴を消去し、初期資金の状態に戻します。疑似市場の株価はリセットされません。</p><button class="btn-danger" id="resetBtn">口座をリセット</button></div>
+        <div class="section settings-section"><h2>データ管理</h2><p class="small">口座データと疑似市場価格はこのブラウザ内に別々に保存されます。ブラウザデータの消去や端末変更で失われる場合があります。</p></div>
       </section>
     </main>
-    <footer>J-STOCK SIMULATOR · 仮想取引専用 · v0.4</footer>
+    <footer>J-STOCK SIMULATOR · 仮想取引専用 · v0.5</footer>
   </div>
   <div class="modal-back" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText"><div class="modal"><h2 id="modalTitle">確認</h2><p id="modalText"></p><div class="modal-actions"><button class="btn-secondary" id="cancelModal">戻る</button><button class="btn" id="confirmModal">確定</button></div></div></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
