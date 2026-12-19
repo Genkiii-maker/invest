@@ -5,7 +5,7 @@
 window.JStock = window.JStock || {};
 
 (() => {
-  const { Config, Storage, Portfolio, UI } = window.JStock;
+  const { Config, Storage, Portfolio, UI, Chart } = window.JStock;
   let account = Storage.load();
 
   function persistAndRender() {
@@ -82,7 +82,10 @@ window.JStock = window.JStock || {};
 
   function bindEvents() {
     document.querySelectorAll(".tab").forEach(button => {
-      button.addEventListener("click", () => UI.switchTab(button.dataset.tab));
+      button.addEventListener("click", () => {
+        UI.switchTab(button.dataset.tab);
+        if (button.dataset.tab === "market") Chart.render();
+      });
     });
 
     document.getElementById("stocks").addEventListener("click", event => {
@@ -111,6 +114,7 @@ window.JStock = window.JStock || {};
 
   function start() {
     UI.renderMarket();
+    Chart.init();
     bindEvents();
     UI.render(account);
   }
