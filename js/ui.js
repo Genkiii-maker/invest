@@ -58,7 +58,7 @@ window.JStock.UI = (() => {
     $("stocks").innerHTML = stocks.map(stock => `
       <tr>
         <td><div class="stock-name">${stock.name}</div><div class="stock-code">${stock.code}</div></td>
-        <td>${yen(stock.price)}</td>
+        <td>${quotePrice(stock.price)}</td>
         <td class="${stock.change >= 0 ? "positive" : "negative"}">${stock.change >= 0 ? "+" : ""}${stock.change}</td>
         <td><button class="btn-small btn-secondary" data-select-stock="${stock.code}">注文</button></td>
       </tr>
