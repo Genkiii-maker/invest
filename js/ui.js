@@ -6,12 +6,10 @@ window.JStock = window.JStock || {};
 window.JStock.UI = (() => {
   let modalAction = null;
   let toastTimer = null;
-
   const $ = id => document.getElementById(id);
   const yen = value => `¥${Math.round(value).toLocaleString("ja-JP")}`;
-  const quotePrice = value =>
-  `¥${Number(value).toLocaleString("ja-JP", {
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+  const quotePrice = value => `¥${Number(value).toLocaleString("ja-JP", {
+    minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 1,
     maximumFractionDigits: 2
   })}`;
   const percent = value => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
@@ -48,18 +46,20 @@ window.JStock.UI = (() => {
     document.querySelectorAll(".tab").forEach(button => {
       button.classList.toggle("active", button.dataset.tab === tabName);
     });
-    document.querySelectorAll(".tabpage").forEach(page => {
-      page.hidden = page.id !== tabName;
-    });
+    document.querySelectorAll(".tabpage").forEach(page => { page.hidden = page.id !== tabName; });
   }
 
   function renderMarket() {
-    const stocks = window.JStock.Config.SAMPLE_QUOTES;
+    const stocks = window.JStock.Market.getStocks();
+    const previousOrderCode = $("orderStock").value;
     $("stocks").innerHTML = stocks.map(stock => `
       <tr>
         <td><div class="stock-name">${stock.name}</div><div class="stock-code">${stock.code}</div></td>
         <td>${quotePrice(stock.price)}</td>
-        <td class="${stock.change >= 0 ? "positive" : "negative"}">${stock.change >= 0 ? "+" : ""}${stock.change}</td>
+        <td class="${stock.change >= 0 ? "positive" : "negative"}">
+          ${stock.change >= 0 ? "+" : "−"}${quotePrice(Math.abs(stock.change))}
+          <div class="stock-code">${percent(stock.changePercent)}</div>
+        </td>
         <td><button class="btn-small btn-secondary" data-select-stock="${stock.code}">注文</button></td>
       </tr>
     `).join("");
@@ -67,6 +67,12 @@ window.JStock.UI = (() => {
     $("orderStock").innerHTML = stocks.map(stock =>
       `<option value="${stock.code}">${stock.name} (${stock.code})</option>`
     ).join("");
+    if (stocks.some(stock => stock.code === previousOrderCode)) $("orderStock").value = previousOrderCode;
+    const updatedAt = window.JStock.Market.getUpdatedAt();
+    if ($("marketStatus")) {
+      const label = updatedAt ? new Date(updatedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+      $("marketStatus").textContent = `疑似市場 稼働中 · 最終更新 ${label}`;
+    }
     updateEstimate();
   }
 
@@ -81,7 +87,6 @@ window.JStock.UI = (() => {
       $("pnlPct").textContent = "保有銘柄の含み損益";
       return;
     }
-
     const summary = window.JStock.Portfolio.getSummary(state);
     $("total").textContent = yen(summary.totalAssets);
     $("cash").textContent = yen(summary.cash);
@@ -167,14 +172,5 @@ window.JStock.UI = (() => {
     updateEstimate();
   }
 
-  return {
-    showToast,
-    showModal,
-    closeModal,
-    confirmModal,
-    switchTab,
-    renderMarket,
-    render,
-    updateEstimate
-  };
+  return { showToast, showModal, closeModal, confirmModal, switchTab, renderMarket, render, updateEstimate };
 })();

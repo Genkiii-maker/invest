@@ -1,14 +1,15 @@
 /*
  * アプリ全体のイベント制御
- * 各機能をつなぎ、ユーザー操作に応じて状態を更新します。
+ * 疑似市場の更新に合わせて、価格・評価額・チャートを再描画します。
  */
 window.JStock = window.JStock || {};
 
 (() => {
-  const { Config, Storage, Portfolio, UI, Chart, Performance } = window.JStock;
+  const { Config, Storage, Market, Portfolio, UI, Chart, Performance } = window.JStock;
+  Market.init();
   let account = Storage.load();
 
-  // 既存口座にもスナップショット機能を追加し、今日の初回アクセスを記録する。
+  // 既存口座にもスナップショット機能を追加し、今日の初回アクセスを記録します。
   if (account && Portfolio.recordSnapshot(account)) Storage.save(account);
 
   function persistAndRender() {
@@ -48,13 +49,14 @@ window.JStock = window.JStock || {};
     if (!validation.ok) { UI.showToast(validation.message); return; }
 
     const sideLabel = order.side === "buy" ? "買い" : "売り";
+    const executionPrice = validation.stock.price;
     UI.showModal({
       title: "注文確認",
-      message: `${validation.stock.name}（${order.code}）を${sideLabel}ます。\n${order.qty.toLocaleString("ja-JP")}株 × ${validation.stock.price.toLocaleString("ja-JP")}円 = ${validation.amount.toLocaleString("ja-JP")}円\n初期版では表示中のサンプル価格で仮想約定します。`,
+      message: `${validation.stock.name}（${order.code}）を${sideLabel}ます。\n${order.qty.toLocaleString("ja-JP")}株 × ${executionPrice.toLocaleString("ja-JP")}円 = ${validation.amount.toLocaleString("ja-JP")}円\n確認画面を開いた時点の疑似市場価格で仮想約定します。`,
       confirmLabel: "注文を確定",
       onConfirm: () => {
         try {
-          account = Portfolio.executeOrder(account, order);
+          account = Portfolio.executeOrder(account, { ...order, executionPrice });
           persistAndRender();
           UI.showToast("仮想取引が完了しました。");
         } catch (error) {
@@ -68,7 +70,7 @@ window.JStock = window.JStock || {};
     if (!account) { UI.showToast("口座がまだ作成されていません。"); return; }
     UI.showModal({
       title: "資産リセット確認",
-      message: `現金残高・保有株・取引履歴がすべて消去され、初期資金${account.initialCash.toLocaleString("ja-JP")}円の状態に戻ります。この操作は取り消せません。`,
+      message: `現金残高・保有株・取引履歴がすべて消去され、初期資金${account.initialCash.toLocaleString("ja-JP")}円の状態に戻ります。疑似市場の株価はそのまま保持されます。この操作は取り消せません。`,
       confirmLabel: "リセットする",
       onConfirm: () => {
         account = Portfolio.createAccount(account.initialCash);
@@ -76,6 +78,24 @@ window.JStock = window.JStock || {};
         UI.showToast("口座をリセットしました。");
       }
     });
+  }
+
+  function updateMarket() {
+    if (document.visibilityState !== "visible") return;
+    Market.tick();
+    UI.renderMarket();
+    UI.render(account);
+    Chart.render();
+
+    // 資産推移は5分ごとに記録し、5秒ごとの更新でLocalStorageが膨らまないようにします。
+    if (account) {
+      const snapshots = Array.isArray(account.snapshots) ? account.snapshots : [];
+      const last = snapshots[snapshots.length - 1];
+      const lastTime = last ? new Date(last.date).getTime() : 0;
+      if (!lastTime || Date.now() - lastTime >= Config.PERFORMANCE_SNAPSHOT_MS) {
+        if (Portfolio.recordSnapshot(account, true) && Storage.save(account)) Performance.update(account);
+      }
+    }
   }
 
   function bindEvents() {
@@ -105,6 +125,9 @@ window.JStock = window.JStock || {};
       if (event.target.id === "modal") UI.closeModal();
     });
     document.addEventListener("keydown", event => { if (event.key === "Escape") UI.closeModal(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") updateMarket();
+    });
   }
 
   function start() {
@@ -114,6 +137,7 @@ window.JStock = window.JStock || {};
     Performance.update(account);
     bindEvents();
     UI.render(account);
+    window.setInterval(updateMarket, Config.MARKET_TICK_MS);
   }
   start();
 })();

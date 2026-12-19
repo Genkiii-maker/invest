@@ -1,7 +1,6 @@
 /*
  * 株価チャート担当
- * このファイルの価格履歴はすべて動作確認用の架空データです。
- * 最終足の終値だけ、config.js のサンプル現在価格に合わせています。
+ * 過去部分は架空の参考データ、右端のローソク足は疑似市場の現在セッションを表示します。
  */
 window.JStock = window.JStock || {};
 window.JStock.Chart = (() => {
@@ -13,7 +12,6 @@ window.JStock.Chart = (() => {
     "3M": { label: "3か月", count: 48, volatility: 0.0120 },
     "1Y": { label: "1年", count: 52, volatility: 0.0200 }
   };
-
   let selectedCode = null;
   let selectedRange = "1M";
   let candles = [];
@@ -45,9 +43,11 @@ window.JStock.Chart = (() => {
     const range = RANGES[rangeKey];
     const random = createRandom(`${stock.code}-${rangeKey}`);
     const result = [];
-    let previousClose = stock.price * (1 - range.volatility * range.count * 0.06);
+    const anchor = stock.sessionOpen || stock.basePrice || stock.price;
+    let previousClose = anchor * (1 - range.volatility * range.count * 0.06);
 
-    for (let index = 0; index < range.count; index += 1) {
+    // 左側の過去部分は、動作確認用に固定生成した架空データです。
+    for (let index = 0; index < range.count - 1; index += 1) {
       const open = previousClose;
       const wave = Math.sin((index / range.count) * Math.PI * 3) * range.volatility * 0.35;
       const movement = (random() - 0.5) * range.volatility * 2.4 + wave;
@@ -58,22 +58,28 @@ window.JStock.Chart = (() => {
       previousClose = close;
     }
 
-    // チャートの最後の終値を、現在のサンプル株価に一致させる。
-    const scale = stock.price / result[result.length - 1].close;
-    return result.map(candle => ({
+    const scale = anchor / previousClose;
+    const historical = result.map(candle => ({
       open: candle.open * scale,
       high: candle.high * scale,
       low: candle.low * scale,
       close: candle.close * scale
     }));
+
+    // 右端は疑似市場の現在価格・当日高値・当日安値に連動します。
+    historical.push({
+      open: stock.sessionOpen || anchor,
+      high: Math.max(stock.sessionHigh || stock.price, stock.sessionOpen || anchor, stock.price),
+      low: Math.min(stock.sessionLow || stock.price, stock.sessionOpen || anchor, stock.price),
+      close: stock.price
+    });
+    return historical;
   }
 
   function labelAt(index, rangeKey, count) {
     if (rangeKey === "1D") {
       const totalMinutes = 9 * 60 + index * 15;
-      const hour = Math.floor(totalMinutes / 60);
-      const minute = totalMinutes % 60;
-      return `${hour}:${String(minute).padStart(2, "0")}`;
+      return `${Math.floor(totalMinutes / 60)}:${String(totalMinutes % 60).padStart(2, "0")}`;
     }
     if (rangeKey === "1W") return ["月", "火", "水", "木", "金"][Math.floor(index / 5)] || "金";
     if (rangeKey === "1M") return `${Math.min(30, Math.round((index / (count - 1)) * 29) + 1)}日`;
@@ -81,16 +87,12 @@ window.JStock.Chart = (() => {
     return `${Math.min(12, Math.floor((index / count) * 12) + 1)}月`;
   }
 
-  function axisPrice(value) {
-    return `¥${Math.round(value).toLocaleString("ja-JP")}`;
-  }
+  function axisPrice(value) { return `¥${Math.round(value).toLocaleString("ja-JP")}`; }
 
   function movingAverage(values, endIndex, windowSize) {
     if (endIndex + 1 < windowSize) return null;
     let total = 0;
-    for (let index = endIndex - windowSize + 1; index <= endIndex; index += 1) {
-      total += values[index].close;
-    }
+    for (let index = endIndex - windowSize + 1; index <= endIndex; index += 1) total += values[index].close;
     return total / windowSize;
   }
 
@@ -138,22 +140,15 @@ window.JStock.Chart = (() => {
       context.fillText(axisPrice(value), width - 7, lineY);
     }
 
-    // 5本・20本移動平均線
     const drawAverage = (windowSize, color) => {
-      context.beginPath();
-      context.strokeStyle = color;
-      context.lineWidth = 1.6;
+      context.beginPath(); context.strokeStyle = color; context.lineWidth = 1.6;
       let started = false;
       candles.forEach((_, index) => {
         const average = movingAverage(candles, index, windowSize);
         if (average === null) return;
         const x = padding.left + step * index + step / 2;
-        if (!started) {
-          context.moveTo(x, y(average));
-          started = true;
-        } else {
-          context.lineTo(x, y(average));
-        }
+        if (!started) { context.moveTo(x, y(average)); started = true; }
+        else context.lineTo(x, y(average));
       });
       if (started) context.stroke();
     };
@@ -166,25 +161,18 @@ window.JStock.Chart = (() => {
       const color = rising ? "#35c78a" : "#ff737e";
       const top = y(Math.max(candle.open, candle.close));
       const bottom = y(Math.min(candle.open, candle.close));
-      const bodyHeight = Math.max(1.5, bottom - top);
-
       context.strokeStyle = color;
       context.lineWidth = 1.3;
-      context.beginPath();
-      context.moveTo(centerX, y(candle.high));
-      context.lineTo(centerX, y(candle.low));
-      context.stroke();
-
+      context.beginPath(); context.moveTo(centerX, y(candle.high)); context.lineTo(centerX, y(candle.low)); context.stroke();
       context.fillStyle = color;
-      context.fillRect(centerX - candleWidth / 2, top, candleWidth, bodyHeight);
+      context.fillRect(centerX - candleWidth / 2, top, candleWidth, Math.max(1.5, bottom - top));
     });
 
     context.fillStyle = "#91a2b9";
     context.textAlign = "center";
     context.textBaseline = "top";
-    const tickCount = 5;
-    for (let tick = 0; tick < tickCount; tick += 1) {
-      const index = Math.round((tick / (tickCount - 1)) * (candles.length - 1));
+    for (let tick = 0; tick < 5; tick += 1) {
+      const index = Math.round((tick / 4) * (candles.length - 1));
       const x = padding.left + step * index + step / 2;
       context.fillText(labelAt(index, selectedRange, candles.length), x, height - padding.bottom + 9);
     }
@@ -199,12 +187,11 @@ window.JStock.Chart = (() => {
     $("chartHigh").textContent = formatPrice(high);
     $("chartLow").textContent = formatPrice(low);
     $("chartClose").textContent = formatPrice(last.close);
-    $("chartSubtitle").textContent = `${stock.name}（${stock.code}） · ${RANGES[selectedRange].label}`;
+    $("chartSubtitle").textContent = `${stock.name}（${stock.code}） · ${RANGES[selectedRange].label} · 現在価格に連動`;
   }
 
   function render() {
-    const stocks = window.JStock.Config.SAMPLE_QUOTES;
-    const stock = stocks.find(item => item.code === selectedCode) || stocks[0];
+    const stock = window.JStock.Market.getQuote(selectedCode) || window.JStock.Market.getStocks()[0];
     if (!stock) return;
     selectedCode = stock.code;
     candles = makeCandles(stock, selectedRange);
@@ -214,7 +201,7 @@ window.JStock.Chart = (() => {
 
   function init() {
     const select = $("chartStock");
-    const stocks = window.JStock.Config.SAMPLE_QUOTES;
+    const stocks = window.JStock.Market.getStocks();
     if (!select || !stocks.length) return;
 
     selectedCode = stocks[0].code;
@@ -225,10 +212,7 @@ window.JStock.Chart = (() => {
       return option.outerHTML;
     }).join("");
     select.value = selectedCode;
-    select.addEventListener("change", () => {
-      selectedCode = select.value;
-      render();
-    });
+    select.addEventListener("change", () => { selectedCode = select.value; render(); });
 
     document.querySelectorAll("[data-chart-range]").forEach(button => {
       button.addEventListener("click", () => {
@@ -241,7 +225,6 @@ window.JStock.Chart = (() => {
         render();
       });
     });
-
     window.addEventListener("resize", drawChart);
     render();
   }

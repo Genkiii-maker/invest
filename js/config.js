@@ -1,10 +1,14 @@
 /*
- * J-STOCK 設定・サンプルデータ
- * 銘柄の追加やテスト価格の変更は、まずこのファイルを編集してください。
+ * J-STOCK 設定・サンプル銘柄
+ * 銘柄の追加や初期価格の変更はこのファイルを編集してください。
+ * ここにある価格は架空のシミュレーション開始値です。
  */
 window.JStock = window.JStock || {};
 window.JStock.Config = {
   STORAGE_KEY: "jstock_v02",
+  MARKET_STORAGE_KEY: "jstock_market_v05",
+  MARKET_TICK_MS: 5000,
+  PERFORMANCE_SNAPSHOT_MS: 5 * 60 * 1000,
   LOT_SIZE: 100,
   MIN_INITIAL_CASH: 10000,
   CURRENCY: "JPY",
