@@ -1,0 +1,6 @@
+/* v0.5 疑似市場の稼働表示 */
+#marketStatus {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.stock-code { font-variant-numeric: tabular-nums; }
