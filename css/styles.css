@@ -161,3 +161,16 @@ footer { margin-top: 24px; color: var(--muted); font-size: 11px; text-align: cen
   .chart-stats > div { padding: 8px 6px; }
   .chart-stats strong { font-size: 12px; }
 }
+/* 資産推移チャート */
+.performance-panel { margin-top: 0; }
+.performance-periods { margin: 12px 0 8px; }
+.performance-canvas-wrap { width: 100%; height: 340px; min-width: 0; }
+#performanceChart { display: block; width: 100%; height: 100%; }
+.performance-legend { margin-top: 8px; }
+.legend-total { background: #35c78a; }
+.legend-cash { background: #73a7ff; }
+.legend-equity { background: #e9c46a; }
+.performance-note { margin: 12px 0 0; line-height: 1.7; }
+@media (max-width: 760px) {
+  .performance-canvas-wrap { height: 280px; }
+}
